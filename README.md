@@ -4,7 +4,8 @@
 
 Built for the **PL_Genesis: Frontiers of Collaboration Hackathon**.
 
-![ProofPost Demo](public/demo-banner.png) *(Note: Add a screenshot here before submission)*
+<img width="1461" height="844" alt="Screenshot 2026-03-28 at 4 28 25 PM" src="https://github.com/user-attachments/assets/8558e6b1-b346-4260-8622-14db822c087e" />
+
 
 ## 🚀 The Problem: Information Integrity in the AI Era
 
