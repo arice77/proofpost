@@ -1,50 +1,64 @@
-# ProofPost ✍️🔒
+# ProofPost
 
-**Publish anything. Prove it hasn't changed.**
+**Publish anything and prove it hasn't changed.**
 
-Built for the **PL_Genesis: Frontiers of Collaboration Hackathon**.
+When someone edits your article and claims theirs is the original, ProofPost points to the exact words that changed and backs it up with a hash anyone can check.
 
-<img width="1461" height="844" alt="Screenshot 2026-03-28 at 4 28 25 PM" src="https://github.com/user-attachments/assets/8558e6b1-b346-4260-8622-14db822c087e" />
+[**Try it live →**](https://gl-umber.vercel.app) · Built for PL_Genesis: Frontiers of Collaboration (Protocol Labs), March 2026
 
+![ProofPost: publish a text and get a permanent proof](docs/screenshots/publish.jpg)
 
-## 🚀 The Problem: Information Integrity in the AI Era
+## The problem
 
-AI is flooding the internet with fake and manipulated content. Anyone can modify an article and claim it's the original, fabricate quotes attributed to real people, or alter records after the fact with no trace. 
+Screenshots can be faked, Wayback captures can be disputed, and AI makes rewriting a quote or an article trivial. Journalists, researchers and independent writers have no light, open way to say "this is exactly what I published, on this date", in a form anyone can check without trusting them or a server.
 
-There is no lightweight, open, decentralized way to prove content integrity. Screenshots can be faked. The Wayback Machine can be gamed. It's your word against theirs.
+## What it does
 
-## 💡 The Solution: Storacha-Powered Cryptographic Provenance
+1. **Publish.** Paste your text. ProofPost canonicalises it, hashes it with SHA-256 and uploads a small proof file to Storacha (IPFS). You get a permanent **CID**.
+2. **Share.** Every post gets a public verify page and an embeddable badge (`/embed/<cid>`) that a blog or newsroom can drop next to an article.
+3. **Verify.** Paste any version of the text. ProofPost fetches the original from IPFS and re-hashes your version. On a mismatch it shows the exact words that were **added (green)** or **removed (red)**.
 
-ProofPost lets anyone publish content and get a cryptographic proof of existence tied to a permanent **CID (Content Identifier)** on the Storacha/IPFS network. 
+Because IPFS is content-addressed, changing one character of the proof changes its CID. The proof doesn't depend on trusting ProofPost's server.
 
-The CID *is* the proof. Because IPFS uses content addressing, the hash changes if even a single character changes. If someone tampers with your content, verification fails immediately and visually highlights the tampered words. This isn't just "we store it on a server so trust us"—the math proves it. 
+## How it works
 
-### 🏆 Hackathon Tracks Targeted
+```
+Browser ──► /api/publish ──► canonicalise ─► SHA-256 ─► proof.json ─► Storacha (IPFS) ─► CID
+                                                              └─► Supabase: CID + hash index (no full text)
+Browser ──► /api/verify  ──► fetch proof.json by CID from the gateway ─► canonicalise + re-hash claim
+                                                              └─► match ✓  or  word-level diff ✗
+```
 
-1. **Fresh Code (Primary):** ProofPost is a 100% brand new codebase built specifically for the PL_Genesis Hackathon.
-2. **Infrastructure & Digital Rights (Secondary):** ProofPost expands digital human rights by ensuring censorship-resistant communication and immutable truth for journalists, independent creators, and researchers, protecting them against digital manipulation.
-3. **Storacha Partner Bounty:** Storacha is the core data layer. This is not a bolt-on feature. ProofPost utilizes `@storacha/client` for decentralized storage, retrieval, and cryptographic content-addressing. 
+Some decisions that mattered:
 
-## ✨ Key Features
+- **Canonicalisation before hashing** (`lib/canonicalize.ts`): line endings, trailing spaces and blank edges are normalised, so pasting from a different editor doesn't fail verification. The rule is versioned (`proofpost-text-v1`) and saved in every proof, so old proofs stay verifiable if the rule changes.
+- **The proof lives on IPFS; the database is only an index.** Supabase holds the CID, the hash and a short preview for listing posts. If the database disappeared, every proof could still be checked from the CID alone.
+- **Two upload paths:** a server upload, or a delegated client upload where the browser gets a scoped Storacha delegation (`/api/storacha/delegation`). The server key never reaches the client.
+- **Typed errors on every API route** (`INVALID_CID`, `PAYLOAD_NOT_FOUND`, `VERIFICATION_FAILED`, …), so the UI can say exactly what went wrong.
 
-- **⚡ One-Click Publish & Prove:** Instantly hash text client-side, upload to Storacha, and receive a guaranteed permanent CID. 
-- **🔍 Visual Tamper Detection (Diffing):** If a third party alters the content and claims it's original, ProofPost fetches the stored CID payload, hashes the new content, and visually highlights the exact words added (green) or removed (red).
-- **🛡️ Embeddable Trust Badge:** A lightweight `<iframe />` widget that any news outlet or blog can embed next to their articles to automatically prove authenticity.
+## Who it's for
 
-## 💼 Business Use Cases & Revenue Model
+Newsrooms putting a trust badge on articles, companies proving the wording of a public disclosure, researchers recording prior art, and writers proving authorship and date.
 
-While ProofPost is an open-source tool, it was built with a viable, fundable B2B enterprise model in mind:
-1. **Digital Media & Journalism:** API integration for newsrooms to automatically hash and publish articles, injecting the Trust Badge to fight fake news. *(B2B volume-based SaaS)*
-2. **Corporate & Legal Disclosures:** Immutable, timestamped proofs for public companies issuing earnings releases to prevent SEC disputes. *(Enterprise SLAs with private IPFS pinning)*
-3. **Intellectual Property Audit Trails:** Establishing prior art for researchers and law firms. *(Pay-per-proof timestamping certificates)*
-4. **Independent Creator Portfolios:** Decentralized portfolio verifying authorship and publication dates. *(Pro subscriptions for enhanced branding)*
+## Tech
 
-## 🛠️ Tech Stack
+Next.js 14 (App Router) · TypeScript · Storacha (`@storacha/client`) on IPFS · Supabase Postgres · Web Crypto SHA-256 · `diff` for word-level diffs
 
-- **Storage & Decentralization:** [Storacha](https://storacha.network/) (via `@storacha/client`)
-- **Frontend / Fullstack:** Next.js 14 (App Router), React, TypeScript, Tailwind CSS
-- **Database (Metadata Indexing):** Supabase (PostgreSQL)
-- **Hashing:** Native Web Crypto API (`crypto.subtle.digest('SHA-256')`)
+## Run it locally
 
-**Built with ❤️ for PL_Genesis by Abin Saji (@arice77).**
-# GL
+```sh
+git clone https://github.com/arice77/proofpost && cd proofpost
+npm install
+touch .env.local             # then fill in the values below
+npm run dev
+```
+
+| Variable | What it is |
+|---|---|
+| `STORACHA_KEY`, `STORACHA_PROOF` | Storacha agent key and space delegation proof |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase project for the post index (run `supabase/migrations/001_create_posts.sql`) |
+| `NEXT_PUBLIC_APP_URL` | Public URL, used for embed links |
+
+---
+
+Built by [Abin Saji](https://github.com/arice77).
